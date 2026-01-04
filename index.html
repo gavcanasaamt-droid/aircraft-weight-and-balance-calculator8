@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Cessna 150 RP-C219 Weight & Balance</title>
+<style>
+body { font-family:"Segoe UI",Arial,sans-serif; background:radial-gradient(circle at top,#1b3a57 0%,#0b1f33 45%,#071521 100%); margin:0; padding:20px; color:#0b2a45;}
+.card { max-width:900px; margin:auto; background:#f4f8fc; padding:25px; border-radius:16px; box-shadow:0 20px 40px rgba(0,0,0,.35);}
+h1 { margin:0; font-size:1.8em; }
+table { width:100%; border-collapse:collapse; margin:20px 0; }
+th, td { border-bottom:1px solid #d7e2f1; padding:10px; text-align:center; }
+th { background:#eaf2fb; font-size:12px; text-transform:uppercase; }
+input { width:100%; padding:6px; border-radius:6px; border:1px solid #c7d6ea; text-align:center; }
+button { padding:12px 20px; margin-right:10px; border:none; border-radius:10px; cursor:pointer; background:#1f6feb; color:#fff; }
+#status.safe { color:#1a7f37; font-weight:bold; }
+#status.unsafe { color:#b42318; font-weight:bold; }
+.envelope { width:100%; height:300px; background:#eaf2fb; border-radius:12px; position:relative; margin:20px 0; border:2px solid #c7d6ea; }
+footer { margin-top:20px; border-top:1px dashed #c7d6ea; padding-top:15px; font-size:13px; }
+</style>
+</head>
+<body onload="init()">
+<div class="card">
+<h1>Cessna 150 RP-C219 Weight & Balance Calculator</h1>
+
+<!-- Aircraft Limits -->
+<table>
+<tr><th>Aircraft Limit</th><th>Value</th></tr>
+<tr><td>Maximum Takeoff Weight (MTOW)</td><td id="mtow">1600</td></tr>
+<tr><td>Maximum Landing Weight (MLW)</td><td id="mlw">1600</td></tr>
+<tr><td>Maximum Zero Fuel Weight (MZFW)</td><td id="mzfw">1450</td></tr>
+<tr><td>CG Forward Limit</td><td id="cgMin">31</td></tr>
+<tr><td>CG Aft Limit</td><td id="cgMax">41</td></tr>
+</table>
+
+<!-- Input Table -->
+<table>
+<tr><th>Item</th><th>Weight (lb)</th><th>Arm (in)</th><th>Moment</th></tr>
+<tr><td>Empty Aircraft (BEW)</td><td id="w_empty">1100</td><td id="a_empty">31.8</td><td id="m_empty">35000</td></tr>
+<tr><td>Pilot</td><td><input id="w_pilot" type="number"></td><td><input id="a_pilot" type="number"></td><td id="m_pilot">0</td></tr>
+<tr><td>Passenger</td><td><input id="w_passenger" type="number"></td><td><input id="a_passenger" type="number"></td><td id="m_passenger">0</td></tr>
+<tr><td>Fuel</td><td><input id="w_fuel" type="number"></td><td><input id="a_fuel" type="number"></td><td id="m_fuel">0</td></tr>
+<tr><td>Baggage 1</td><td><input id="w_bag1" type="number"></td><td><input id="a_bag1" type="number"></td><td id="m_bag1">0</td></tr>
+<tr><td>Baggage 2</td><td><input id="w_bag2" type="number"></td><td><input id="a_bag2" type="number"></td><td id="m_bag2">0</td></tr>
+</table>
+
+<button onclick="calculate()">Calculate</button>
+<button onclick="clearAll()" style="background:#6b7280;">Clear All</button>
+
+<h3>Results</h3>
+<p>Total Weight: <span id="totalWeight">0</span> lb</p>
+<p>Total Moment: <span id="totalMoment">0</span> lb·in</p>
+<p>Center of Gravity (CG): <span id="cg">0</span> in</p>
+<p>Status: <span id="status">---</span></p>
+
+<!-- CG Envelope Canvas -->
+<canvas id="envelopeCanvas" class="envelope"></canvas>
+
+<footer>
+<strong>Made by – Group 1</strong><br>
+BUNDOC, ADRIAN B., GRAJO, ALDRIN JOHN D., VENERACION, ALDWIN M., NOJADERA, ALEN NICO B., SADIE, ALLEN CHRISTOFFE L., MAUHAY, ALLEN JEMUEL S., HILARIO, ANGELICA G., DE SOTTO, BRIAN F., GOJO CRUZ, BRYCE ANJELO D., DAYAO, CYRUS JAY C., PUNONGBAYAN, DAN GUILLERMO P., SALES, DANTE F., CASTRO, DWAYNE AIKEN P., ORTEGA, EARL DUSTIN S., CANASA, GABRIEL ANGELO V., RONDOLOS, GV M.
+</footer>
+</div>
+
+<!-- Audio -->
+<audio id="happySound">
+<source src="https://www.soundjay.com/button/sounds/button-3.mp3" type="audio/mpeg">
+</audio>
+<audio id="sadSound">
+<source src="https://www.soundjay.com/button/sounds/button-10.mp3" type="audio/mpeg">
+</audio>
+
+<script>
+const empty = {weight:1100, arm:31.8, moment:35000};
+const limits = {MTOW:1600, MLW:1600, MZFW:1450, cgMin:31, cgMax:41};
+
+let canvas, ctx, canvasWidth, canvasHeight;
+
+function init(){
+    document.getElementById('w_empty').textContent = empty.weight;
+    document.getElementById('a_empty').textContent = empty.arm;
+    document.getElementById('m_empty').textContent = empty.moment;
+
+    canvas = document.getElementById('envelopeCanvas');
+    ctx = canvas.getContext('2d');
+    canvasWidth = canvas.width = canvas.clientWidth;
+    canvasHeight = canvas.height = canvas.clientHeight;
+
+    drawEnvelope();
+}
+
+function clearAll(){
+    ['w_pilot','a_pilot','w_passenger','a_passenger','w_fuel','a_fuel','w_bag1','a_bag1','w_bag2','a_bag2'].forEach(id=>{ document.getElementById(id).value=""; });
+    ['m_pilot','m_passenger','m_fuel','m_bag1','m_bag2'].forEach(id=>{ document.getElementById(id).textContent="0"; });
+    document.getElementById('totalWeight').textContent="0";
+    document.getElementById('totalMoment').textContent="0";
+    document.getElementById('cg').textContent="0";
+    const status = document.getElementById('status'); status.textContent="---"; status.className="";
+    drawEnvelope(); // clear dot
+}
+
+function calculate(){
+    const items = [ {w:'w_pilot',a:'a_pilot',m:'m_pilot'}, {w:'w_passenger',a:'a_passenger',m:'m_passenger'},
+                    {w:'w_fuel',a:'a_fuel',m:'m_fuel'}, {w:'w_bag1',a:'a_bag1',m:'m_bag1'}, {w:'w_bag2',a:'a_bag2',m:'m_bag2'} ];
+    let totalW = empty.weight;
+    let totalM = empty.moment;
+    items.forEach(i=>{
+        const w = Number(document.getElementById(i.w).value)||0;
+        const a = Number(document.getElementById(i.a).value)||0;
+        const m = w*a;
+        document.getElementById(i.m).textContent = m.toFixed(1);
+        totalW += w;
+        totalM += m;
+    });
+    const cg = totalM/totalW;
+    document.getElementById('totalWeight').textContent = totalW.toFixed(1);
+    document.getElementById('totalMoment').textContent = totalM.toFixed(1);
+    document.getElementById('cg').textContent = cg.toFixed(2);
+    const statusEl = document.getElementById('status');
+
+    let safe = (totalW<=limits.MTOW && cg>=limits.cgMin && cg<=limits.cgMax);
+    if(!safe){ 
+        statusEl.textContent="UNSAFE"; 
+        statusEl.className="unsafe"; 
+        document.getElementById('sadSound').play();
+    } else { 
+        statusEl.textContent="SAFE"; 
+        statusEl.className="safe"; 
+        document.getElementById('happySound').play();
+    }
+
+    drawEnvelope(cg, totalW, safe);
+}
+
+function drawEnvelope(cg=empty.arm, weight=empty.weight, safe=true){
+    ctx.clearRect(0,0,canvasWidth,canvasHeight);
+
+    // Envelope coordinates (example C150)
+    const margin = 40;
+    const xMin = limits.cgMin - 1; // forward CG
+    const xMax = limits.cgMax + 1; // aft CG
+    const yMin = 1000;
+    const yMax = limits.MTOW;
+
+    // Convert function
+    function X(cg){ return margin + (cg-xMin)/(xMax-xMin)*(canvasWidth-2*margin); }
+    function Y(w){ return canvasHeight - margin - (w-yMin)/(yMax-yMin)*(canvasHeight-2*margin); }
+
+    // Draw safe envelope "doghouse" shape
+    ctx.beginPath();
+    ctx.moveTo(X(31),Y(1200));
+    ctx.lineTo(X(31),Y(limits.MTOW));
+    ctx.lineTo(X(41),Y(limits.MTOW));
+    ctx.lineTo(X(41),Y(1200));
+    ctx.closePath();
+    ctx.fillStyle="rgba(26,127,55,0.3)";
+    ctx.fill();
+    ctx.strokeStyle="#1a7f37";
+    ctx.lineWidth=2;
+    ctx.stroke();
+
+    // Draw axes
+    ctx.strokeStyle="#0b2a45";
+    ctx.lineWidth=1;
+    ctx.beginPath();
+    ctx.moveTo(margin,margin);
+    ctx.lineTo(margin,canvasHeight-margin);
+    ctx.lineTo(canvasWidth-margin,canvasHeight-margin);
+    ctx.stroke();
+
+    // Draw CG point
+    ctx.beginPath();
+    ctx.arc(X(cg), Y(weight), 10, 0, 2*Math.PI);
+    ctx.fillStyle = safe ? "#1a7f37" : "#b42318";
+    ctx.fill();
+    ctx.strokeStyle="#000";
+    ctx.stroke();
+
+    // Axis labels
+    ctx.fillStyle="#0b2a45";
+    ctx.font="14px Arial";
+    ctx.fillText("CG (in)", canvasWidth/2, canvasHeight-10);
+    ctx.save();
+    ctx.translate(10, canvasHeight/2);
+    ctx.rotate(-Math.PI/2);
+    ctx.fillText("Weight (lb)", 0, 0);
+    ctx.restore();
+}
+</script>
+</body>
+</html>
